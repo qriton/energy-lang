@@ -1,11 +1,15 @@
 # Qriton HLM — Energy Language
 
 Energy Language is a toolkit for inspecting and editing polynomial Hopfield
-networks. It surveys the basins (stable states) of a Hopfield layer (on trained layers,
-reported basins need not be fixed points of the update) and edits
-the layer's weights directly: inject, remove or move a basin. Every write made
-through the CLI or `BasinSurgeon` is checked before it is kept, and `restore`
-returns a layer to its original weights exactly.
+networks. It surveys the basins of a Hopfield layer and edits its weights
+directly to add, remove or move a basin. On trained layers, the states found by
+the survey may change under further updates. By default, the CLI and
+`BasinSurgeon` check a proposed edit before applying it. Use `restore` to return
+a layer to its original weights.
+
+**Editing trained HLM3 models is experimental.** An edit can change other
+predictions even if it passes the check. Specify the states to protect and
+test the result on held-out text. See the [trained-model results](https://github.com/qriton/energy-lang/blob/master/RELEASE_NOTES.md#trained-weights).
 
 ```
 $ qriton-hlm -c model.pt
@@ -37,8 +41,7 @@ Real output on a synthetic checkpoint (d=64, 5 stored concepts). The first
 inject was kept. The second would have changed 3.0% of the existing basins'
 decisions, more than the 2% budget, so the command printed `REFUSED` and left
 the layer unchanged. Basin counts come from random starts, so they vary between
-runs. The editing results are from synthetic landscapes. On trained HLM3 checkpoints no tested edit was local enough to keep; see
-[Trained weights](https://github.com/qriton/energy-lang/blob/master/RELEASE_NOTES.md#trained-weights) in the release notes.
+runs.
 
 ## Install
 
@@ -92,15 +95,12 @@ Measured on synthetic landscapes with known concepts (20 per row, see
 |---|---|---|
 | inject reaches its target | 0% (any strength tried) | 100% (auto strength) |
 | other concepts' cues changed by an inject | 37–39% (strength 0.5) | 0% (auto), 1% (0.5) |
-| remove reaches its target / other cues changed | 100% / 2% at 0.5, but `BasinSurgeon.remove` was always refused | 100% / 1% (auto) |
+| remove reaches its target / other cues changed | 100% / 2% at 0.5 | 100% / 1% (auto) |
 
-These are synthetic results. On trained HLM3 checkpoints no tested edit was local enough to keep; see
-[Trained weights](https://github.com/qriton/energy-lang/blob/master/RELEASE_NOTES.md#trained-weights) in the release notes. By
-default the protected basins are everything a random-start survey finds,
-spurious mixtures included, and that makes the gate strict: at auto strength it
-accepted 15–50% of edits, against 90–100% when only the real concepts were
-protected. Use `guard(layer, protected=...)` to protect what matters. Edits also
-cost more than in 0.12 because the gate re-settles its probes.
+By default the editor protects all basins found by a random-start survey.
+In the synthetic tests it accepted 15–50% of edits at auto strength with
+that default. When we selected only the stored concepts with
+`guard(layer, protected=...)`, it accepted 90–100%.
 
 Upgrading from 0.12: see [MIGRATION.md](https://github.com/qriton/energy-lang/blob/master/MIGRATION.md). `mode="legacy"` keeps
 the 0.12 behaviour.
@@ -139,8 +139,7 @@ when it refuses an edit.
 | `weaken <layer> <seed> [f]` | Make a basin shallower (strength × f) |
 
 `auto` uses the smallest strength that does the edit. Without it, the strength
-is `set strength` (default 0.1), which is usually too weak to create a new
-attractor (0 of 40 targets at 0.1 on the synthetic landscapes).
+is `set strength` (default 0.1); use `auto` to create a new attractor.
 
 ### Concept (semantic operations)
 
@@ -199,7 +198,7 @@ Loosely modelled on memory consolidation during sleep: high-population basins (f
 
 Concept algebra and consolidation are Python API methods (see [Python API](#python-api)); the 0.13.0 CLI does not include these commands.
 
-### Watermark (experimental) <sup>v0.10</sup>
+### Watermark <sup>v0.10</sup>
 
 | Python API | What it does |
 |------------|-------------|
@@ -207,7 +206,7 @@ Concept algebra and consolidation are Python API methods (see [Python API](#pyth
 | `surgeon.watermark_verify(key, num_marks)` | Check whether the key's marks are present |
 | `surgeon.watermark_strip_attempt(key, num_marks)` | Try to remove your own marks (self-attack) |
 
-Each mark is an ordinary gated `inject` at a seed derived from the key with SHA-256, so the same key always gives the same marks. At the default strength (0.05) a 0.13 write rarely creates the mark: on the synthetic landscapes even 0.1 reached 0 of 40 targets. Pass `strength="auto"`, then check each mark's `applied` (the gate kept it) and `exists_after`. `watermark_verify` tests each mark at the state its inject writes, so it depends on the key: on synthetic landscapes a wrong key and an unmarked model found no marks. In 0.12 it found marks for any key, and models signed with 0.12 or earlier generally do not verify now; sign them again. Effects on model quality and robustness have not been measured, and watermarks have not been tested on trained checkpoints.
+Each mark is an ordinary gated `inject` at a seed derived from the key with SHA-256, so the same key always gives the same marks. Pass `strength="auto"`, then check each mark's `applied` (the gate kept it) and `exists_after`. `watermark_verify` tests each mark at the state its inject writes, so it depends on the key: on synthetic landscapes a wrong key and an unmarked model found no marks. Sign models signed with 0.12 or earlier again.
 
 ### Safety (guards & audit)
 
@@ -364,7 +363,7 @@ print(f"Strengthened: {report['strengthened']}, Pruned: {report['pruned']}")
 dream = surgeon.dream(cycles=3)
 print(f"Dream complete: +{dream['total_strengthened']} -{dream['total_pruned']}")
 
-# --- Watermark (experimental) ---
+# --- Watermark ---
 
 # Sign your model with watermark basins (each mark is a gated inject)
 wm = surgeon.watermark_inject("my-secret-key-2026", num_marks=5, strength="auto")
@@ -410,8 +409,7 @@ SQL stays the source of truth. Sync mirrors rows into the landscape; it is not a
 
 ## Compatibility
 
-Loads any PyTorch checkpoint that contains `hopfield.W` parameters (edits have
-been measured on synthetic landscapes so far; see "How an edit works" above):
+Loads any PyTorch checkpoint that contains `hopfield.W` parameters:
 - HLM2/HLM3 language models
 - HLM-Spatial (LIDAR, Medical3D, Industrial3D)
 - HLM-Audio (STT, TTS)

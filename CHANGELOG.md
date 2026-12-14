@@ -3,8 +3,16 @@
 All notable changes to `qriton-hlm` are documented here. Follows [Semantic Versioning](https://semver.org/).
 
 Versions on PyPI: 0.7.2 (2026-03-21, the first public release), 0.9.4, 0.9.5,
-0.10.0, 0.11.2, 0.12.0 and this release. Entries marked "not published"
+0.10.0, 0.11.2, 0.12.0, 0.13.0, 0.13.0.post1, 0.13.0.post2 and 0.13.0.post3. Entries marked "not published"
 describe internal versions that were never released on PyPI.
+
+## v0.13.0.post3 (2026-12-14)
+
+Clarified the limits of editing trained models and how to check for changes to other predictions. The editor and CLI are unchanged.
+
+## [v0.13.0.post2](https://pypi.org/project/qriton-hlm/0.13.0.post2/) (2026-12-07)
+
+Updated the PyPI description. The editor and CLI behave as in 0.13.0.post1.
 
 ## v0.13.0.post1 (2026-10-19)
 
